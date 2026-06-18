@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tax-bill-bob"
+version = "0.1.0"
+description = "Local graphRAG tax bill client-impact analyzer for accountants."
+requires-python = ">=3.11"
+dependencies = [
+    "lxml",
+    "pydantic>=2",
+    "pydantic-settings",
+    "sqlite-vec",
+    "sentence-transformers",
+    "streamlit",
+    "neo4j",
+    "duckdb",
+    "pyyaml",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

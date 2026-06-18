@@ -1,0 +1,48 @@
+{
+  "_comment": "Sample tax-organizer responses for a high-income married couple in a high-tax state. Same structure as data/organizers/sample_client.json. This profile is engineered to demonstrate the phaseout edges of the OBBBA changes. Their modified AGI sits in the high $400,000s: just UNDER the $500k SALT phaseout, so their state-and-local taxes are now deductible up to the full $40,000 (a large swing from the old $10,000 cap and the highest-dollar item in this profile); but OVER the $200k joint phaseout for the new car-loan-interest deduction, so they get none of it; and far over the $300k phaseout for the tips/overtime/senior deductions, so those do not apply. The EV is a deliberate 'changed against you' case: purchased in October 2025, just after the September 30, 2025 cutoff that repealed the clean-vehicle credit.",
+  "tax_year": 2025,
+  "client_name": "High-Income Professional Couple",
+  "responses": {
+    "filing_status": "Married filing jointly",
+    "spouse": true,
+    "personal": {
+      "taxpayer_age": 48,
+      "spouse_age": 46
+    },
+    "dependents": [
+      { "relationship": "child", "age": 16, "note": "qualifying child under 17 with a valid SSN" },
+      { "relationship": "child", "age": 14, "note": "valid SSN" }
+    ],
+    "life_events": {
+      "had_a_new_child": false,
+      "bought_a_home": false,
+      "got_married": false,
+      "sold_a_home": false
+    },
+    "income": {
+      "w2_wages": { "had": true, "amount": 420000, "note": "two high earners in a high-income-tax state" },
+      "investment_income": { "had": true, "amount": 47000, "note": "qualified dividends and long-term capital gains" },
+      "self_employment": { "had": false },
+      "rental_real_estate": { "had": false },
+      "tip_income": { "had": false },
+      "overtime_pay": { "had": false },
+      "retirement_distributions": { "had": false }
+    },
+    "deductions_and_credits": {
+      "uses_standard_deduction": false,
+      "itemizes": true,
+      "state_and_local_taxes_paid": { "had": true, "amount": 53000, "note": "state income tax plus residence property tax; well above the cap" },
+      "home_mortgage_interest": { "had": true, "amount": 24000, "note": "primary residence acquisition debt" },
+      "charitable_contributions": { "had": true, "amount": 16000, "note": "cash gifts to public charities" },
+      "medical_expenses": { "had": false },
+      "child_and_dependent_care": { "had": false },
+      "education_expenses": { "had": false },
+      "retirement_contributions": { "had": true, "amount": 46000, "note": "two maxed 401(k)s" }
+    },
+    "energy_and_vehicles": {
+      "purchased_electric_vehicle": { "had": true, "amount": 61000, "note": "new EV with U.S. final assembly, acquired and delivered in October 2025" },
+      "purchased_new_vehicle_with_loan": { "had": true, "loan_interest": 3200, "note": "financed the EV purchase; personal use; VIN on file" },
+      "home_energy_improvements": { "had": false }
+    }
+  }
+}

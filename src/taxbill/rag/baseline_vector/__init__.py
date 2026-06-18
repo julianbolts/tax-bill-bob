@@ -1,0 +1,1 @@
+"""Minimal baseline strategy placeholder."""

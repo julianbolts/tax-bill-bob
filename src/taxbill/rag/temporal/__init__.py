@@ -1,0 +1,1 @@
+"""Minimal temporal strategy placeholder."""

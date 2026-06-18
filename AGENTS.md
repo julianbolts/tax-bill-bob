@@ -6,7 +6,7 @@
 
 ## 1. Goal
 
-A fully local application that reads **one** tax bill and a single client's **IRS tax organizer responses**, then produces a report highlighting the parts of the bill that affect that client, **sorted highest-impact first**. "Impact" means a combination of how relevant a provision is to this client and how much the bill changes prior law for that provision.
+A fully local application that reads **one** tax bill and a single client's **IRS tax organizer responses**, then produces a report highlighting the parts of the bill that affect that client, **sorted highest-impact first**. "Impact" is a presentation ranking: the local model reasons over the client facts and retrieved bill text to decide which cited provisions are most important for the accountant to review first.
 
 Everything runs on a MacBook Pro with no cloud services. The local LLM is **Gemma 4 12B served by Ollama** (already installed).
 
@@ -15,7 +15,7 @@ Everything runs on a MacBook Pro with no cloud services. The local LLM is **Gemm
 In scope for the demo:
 - Exactly **one** tax bill, read from a local file (`data/bills/bill.xml`).
 - Input is one client's tax-organizer checklist responses (a normalized JSON file).
-- Output is a ranked impact report: most-changed, client-relevant provisions first, each with citations to the bill and a plain-language change summary.
+- Output is a ranked impact report: client-relevant provisions first, each with citations to the bill and a plain-language explanation of why it matters for this client.
 - The RAG technique is **swappable via config**, and each technique lives in its own isolated directory behind a shared interface.
 
 Explicit non-goals (do not build these now):
@@ -25,9 +25,9 @@ Explicit non-goals (do not build these now):
 
 ## 3. Tech stack
 
-- **LLM serving:** Ollama, model `gemma4:12b`, via its OpenAI-compatible endpoint at `http://localhost:11434/v1`. Use Gemma 4's native JSON-schema / function-calling output for all structured extraction.
-- **Embeddings:** `nomic-embed-text` via Ollama.
-- **Reranker:** `BAAI/bge-reranker-v2-m3` via `sentence-transformers` / `FlagEmbedding` (runs in Python, NOT in Ollama).
+- **LLM serving:** Ollama, model `gemma4:12b`, via the local Ollama HTTP API at `http://localhost:11434`. Use Gemma 4's native JSON-schema / function-calling output for all structured extraction.
+- **Embeddings:** `nomic-embed-text` via Ollama, only for vector or hybrid strategies. The graphRAG demo path does not require embeddings.
+- **Reranker:** `BAAI/bge-reranker-v2-m3` via `sentence-transformers` / `FlagEmbedding` (runs in Python, NOT in Ollama), optional for vector or hybrid strategies.
 - **Relational + vector + lexical store:** SQLite with the `sqlite-vec` extension and FTS5. One file, three retrieval modalities.
 - **Graph store (one strategy only):** Neo4j running locally via Docker. Behind the shared RAG interface so it is optional.
 - **Parsing:** `lxml` for USLM (United States Legislative Markup) XML.
@@ -49,7 +49,7 @@ taxbill-impact/
 ├── data/
 │   ├── bills/bill.xml             # the single local bill (provided)
 │   ├── organizers/sample_client.json   # normalized client organizer responses
-│   └── seeds/prior_law.json       # seeded prior-law values for change comparison
+│   └── seeds/prior_law.json       # optional prior-law notes for ranking context
 ├── src/taxbill/
 │   ├── settings.py                # Pydantic settings; loads config.yaml
 │   ├── main.py                    # CLI entrypoint: ingest + analyze
@@ -127,7 +127,7 @@ def get_strategy(name: str, cfg) -> "RAGStrategy":
     raise ValueError(f"unknown rag.strategy: {name}")
 ```
 
-Build order for strategies: implement **`hybrid` fully first** (it is the reliable default for the demo). Implement **`graphrag_neo4j`** second as the showcase. Scaffold `baseline_vector` and `temporal` as working-but-minimal implementations of the same interface so the swap is demonstrably real; do not over-invest in them.
+Build order for strategies: implement **`graphrag_neo4j` first** so the graphRAG demo path is ready early. It seeds candidate provisions with local lexical search, loads provisions and amendment/reference edges into Neo4j, then expands along those edges. Scaffold `hybrid`, `baseline_vector`, and `temporal` as working-but-minimal implementations of the same interface so the swap is demonstrably real; do not over-invest in them until the graph path is demo-ready.
 
 ## 6. Data models (Pydantic, in `models/schemas.py`)
 
@@ -159,24 +159,24 @@ class RetrievedChunk(BaseModel):
 
 class ImpactItem(BaseModel):
     """One row of the final ranked report."""
+    provision_id: str          # stable id for dedupe
     citation: str
     triggered_by: list[str]    # which client flags made this relevant
-    change_summary: str        # plain-language: what the bill changes
-    change_magnitude: float    # 0..1, how substantively prior law changes
-    relevance: float           # 0..1, fit to this client's situation
-    impact_score: float        # relevance * change_magnitude (the sort key)
+    change_summary: str        # plain-language: what the bill text says/changes
+    client_impact: str         # why this provision matters for this client
+    impact_score: float        # 0..1 presentation ranking signal from Gemma
     bill_text: str             # supporting text for verification
 ```
 
-## 7. Impact scoring — how "most has changed" becomes a number
+## 7. Impact ranking — how "most important for this client" is ordered
 
 This logic lives in `impact/scorer.py` and runs **downstream of retrieval**, so it is identical across all RAG strategies (that is what makes them comparable).
 
-1. **Relevance (0..1):** how well a provision fits this client. Combine the retrieval score with overlap between the provision's topic and the client's `flags`. A provision no flag touches scores ~0 and is dropped.
-2. **Change magnitude (0..1):** ask Gemma 4 to score, against a fixed rubric, how substantively this provision alters prior law, using the retrieved bill text plus the seeded prior-law value where available. Rubric anchors: new credit/benefit or repeal ≈ high; rate or threshold change ≈ medium-high; conforming/technical/cross-reference edit ≈ low. The model must return a magnitude **and** a one-sentence rationale via structured output; never a bare number.
-3. **Impact score:** `relevance * change_magnitude` (weights configurable). Sort descending, drop below `impact.min_score`, dedupe by `provision_id`.
+1. **Candidate relevance:** retrieval supplies bill provisions for each client flag. If retrieval is empty for a flag, emit nothing for it.
+2. **Agentic impact ranking:** ask Gemma 4 to reason over the client facts, triggered flags, and retrieved bill text and return a structured `ImpactItem`. The model must explain why the provision matters for this client and assign an `impact_score` only as a presentation ordering signal, not as a scientific measurement.
+3. **Report ordering:** aggregate, dedupe by `provision_id`, sort by the model-provided `impact_score`, and show the highest-impact items first.
 
-Grounding rule: every `change_summary` and magnitude must be justified by `bill_text` that was actually retrieved. If retrieval is empty for a flag, emit nothing for it rather than letting the model invent a change.
+Grounding rule: every `change_summary` and ranking must be justified by `bill_text` that was actually retrieved. If retrieval is empty for a flag, emit nothing for it rather than letting the model invent a change.
 
 ## 8. End-to-end pipeline (RAG-agnostic)
 
@@ -187,7 +187,7 @@ ingest:   bill.xml --bill_parser--> [Provision] --strategy.index()--> index
 analyze:  for each client flag:
               query = flag_to_query(flag, client)
               chunks = strategy.retrieve(query, client, k)
-          score each (provision, client) -> ImpactItem      # impact/scorer.py
+          ask Gemma to rank/explain each retrieved provision -> ImpactItem
           aggregate + sort desc + dedupe -> report          # impact/report.py
 
 present:  Streamlit shows ranked ImpactItems; each row expands to show
@@ -200,16 +200,16 @@ present:  Streamlit shows ranked ImpactItems; each row expands to show
 ```yaml
 # config/config.yaml
 rag:
-  strategy: hybrid            # baseline_vector | hybrid | graphrag_neo4j | temporal
+  strategy: graphrag_neo4j    # baseline_vector | hybrid | graphrag_neo4j | temporal
   top_k: 12
   baseline_vector: { embedding_model: nomic-embed-text }
   hybrid:          { embedding_model: nomic-embed-text, fusion: rrf }
-  graphrag_neo4j:  { uri: bolt://localhost:7687, user: neo4j, password: ${NEO4J_PASSWORD}, hops: 2 }
+  graphrag_neo4j:  { uri: bolt://localhost:7687, user: neo4j, password: ${NEO4J_PASSWORD}, hops: 2, seed_limit: 12 }
   temporal:        { embedding_model: nomic-embed-text }
 
-llm:       { base_url: http://localhost:11434/v1, model: gemma4:12b, embedding_model: nomic-embed-text }
-reranker:  { model: BAAI/bge-reranker-v2-m3, enabled: true }
-impact:    { relevance_weight: 0.5, change_weight: 0.5, min_score: 0.15 }
+llm:       { base_url: http://localhost:11434, model: gemma4:12b, embedding_model: nomic-embed-text }
+reranker:  { model: BAAI/bge-reranker-v2-m3, enabled: false }
+impact:    { min_score: 0.15 }
 paths:     { bill_xml: data/bills/bill.xml, organizer: data/organizers/sample_client.json, db: data/taxbill.db }
 ```
 
@@ -231,13 +231,13 @@ paths:     { bill_xml: data/bills/bill.xml, organizer: data/organizers/sample_cl
 - [ ] Provide `data/organizers/sample_client.json` if one is not supplied.
 - **Done when:** the organizer yields a validated `ClientProfile` with sensible flags.
 
-### Phase 3 — Default RAG strategy: `hybrid` (60 min)
+### Phase 3 — Default RAG strategy: `graphrag_neo4j` (60 min)
 - [ ] Implement `rag/base.py` + `rag/registry.py`.
-- [ ] Implement `rag/hybrid/`: embed provisions into `sqlite-vec`, index in FTS5, fuse with reciprocal-rank fusion, rerank with the cross-encoder.
+- [ ] Implement `rag/graphrag_neo4j/`: index provisions in SQLite FTS5 for fast local seed search, load provisions/edges into Neo4j, and expand along graph edges via Cypher.
 - **Done when:** `strategy.retrieve()` returns relevant provisions for a client flag query.
 
 ### Phase 4 — Impact scoring + report (55 min)
-- [ ] `impact/scorer.py`: relevance + LLM change-magnitude (structured, with rationale) → `ImpactItem`.
+- [ ] `impact/scorer.py`: LLM agentic ranking/explanation (structured, grounded in retrieved text) → `ImpactItem`.
 - [ ] `impact/report.py`: aggregate, sort desc, dedupe, threshold.
 - **Done when:** `main.py` prints a ranked, cited impact report end to end.
 
@@ -245,9 +245,8 @@ paths:     { bill_xml: data/bills/bill.xml, organizer: data/organizers/sample_cl
 - [ ] `app.py`: show the ranked report; each row expands to `change_summary`, `triggered_by`, and the citing `bill_text` side-by-side.
 - **Done when:** the full flow runs from the browser.
 
-### Phase 6 — Showcase strategy + eval + polish (remaining time)
-- [ ] Implement `rag/graphrag_neo4j/`: load provisions/edges into Neo4j, retrieve by seeding then expanding `hops` along reference/amendment edges via Cypher. Confirm swapping `rag.strategy: graphrag_neo4j` works with zero changes elsewhere.
-- [ ] Scaffold `baseline_vector` and `temporal` as minimal interface-conformant implementations.
+### Phase 6 — Additional strategies + eval + polish (remaining time)
+- [ ] Scaffold `baseline_vector`, `hybrid`, and `temporal` as minimal interface-conformant implementations.
 - [ ] `tests/test_eval.py`: 5–6 gold checks (known high-impact provisions for the sample client) printed as a pass/fail table.
 - [ ] `README.md` quickstart.
 

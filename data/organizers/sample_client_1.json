@@ -1,0 +1,39 @@
+{
+  "_comment": "Sample tax-organizer checklist responses for one client. This mirrors the yes/no + amount shape of a real IRS organizer. The organizer ingestion step (ingest/organizer.py) reads the `responses` section and normalizes it into a ClientProfile with flags drawn from the closed vocabulary in models/flags.py. This particular client is chosen to light up several high-impact provisions (EV credit, rental property, mortgage, new child), which makes the ranked report visibly interesting in the demo.",
+  "tax_year": 2025,
+  "client_name": "Sample Household",
+  "responses": {
+    "filing_status": "Married filing jointly",
+    "spouse": true,
+    "dependents": [
+      { "relationship": "child", "age": 1, "note": "born during the tax year" },
+      { "relationship": "child", "age": 7 }
+    ],
+    "life_events": {
+      "had_a_new_child": true,
+      "bought_a_home": false,
+      "got_married": false,
+      "sold_a_home": false
+    },
+    "income": {
+      "w2_wages": { "had": true, "amount": 184000 },
+      "self_employment": { "had": true, "note": "spouse runs a single-member consulting LLC", "amount": 42000 },
+      "investment_income": { "had": true, "note": "brokerage dividends and some capital gains", "amount": 9100 },
+      "rental_real_estate": { "had": true, "note": "one residential rental unit", "amount": 15600 },
+      "retirement_distributions": { "had": false }
+    },
+    "deductions_and_credits": {
+      "home_mortgage_interest": { "had": true, "amount": 21300, "note": "primary residence" },
+      "state_and_local_taxes_paid": { "had": true, "amount": 19800 },
+      "charitable_contributions": { "had": true, "amount": 6400 },
+      "medical_expenses": { "had": false },
+      "child_and_dependent_care": { "had": true, "amount": 11000, "note": "daycare for both children" },
+      "education_expenses": { "had": false },
+      "retirement_contributions": { "had": true, "note": "spouse SEP-IRA and a traditional IRA", "amount": 14500 }
+    },
+    "energy_and_vehicles": {
+      "purchased_electric_vehicle": { "had": true, "note": "bought a new qualifying EV during the year", "amount": 52000 },
+      "home_energy_improvements": { "had": true, "note": "installed rooftop solar", "amount": 23000 }
+    }
+  }
+}

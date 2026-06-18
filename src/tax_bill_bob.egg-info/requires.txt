@@ -1,0 +1,12 @@
+lxml
+pydantic>=2
+pydantic-settings
+sqlite-vec
+sentence-transformers
+streamlit
+neo4j
+duckdb
+pyyaml
+
+[dev]
+pytest

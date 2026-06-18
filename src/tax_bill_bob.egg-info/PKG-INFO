@@ -1,0 +1,16 @@
+Metadata-Version: 2.4
+Name: tax-bill-bob
+Version: 0.1.0
+Summary: Local graphRAG tax bill client-impact analyzer for accountants.
+Requires-Python: >=3.11
+Requires-Dist: lxml
+Requires-Dist: pydantic>=2
+Requires-Dist: pydantic-settings
+Requires-Dist: sqlite-vec
+Requires-Dist: sentence-transformers
+Requires-Dist: streamlit
+Requires-Dist: neo4j
+Requires-Dist: duckdb
+Requires-Dist: pyyaml
+Provides-Extra: dev
+Requires-Dist: pytest; extra == "dev"

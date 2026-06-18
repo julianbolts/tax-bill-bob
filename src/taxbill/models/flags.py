@@ -38,7 +38,7 @@ FLAG_VOCABULARY: dict[str, str] = {
     # Deductions / credits
     "charitable": "charitable contribution deduction limitation cash gifts",
     "medical_expenses": "medical and dental expense deduction threshold",
-    "state_local_tax": "state and local tax deduction SALT cap limitation",
+    "state_local_tax": "section 164 state and local tax deduction applicable limitation amount SALT",
     "education": "education credit tuition student loan interest deduction",
     "child_care": "child and dependent care credit expenses",
     "retirement_contrib": "retirement contribution IRA 401k deduction limit",

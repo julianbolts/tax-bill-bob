@@ -10,7 +10,6 @@ JSON schema to Gemma 4 and ask it to fill them in. That is why the field
 descriptions are written carefully — the model reads them as instructions.
 """
 
-from typing import Literal
 from pydantic import BaseModel, Field
 
 
@@ -68,28 +67,16 @@ class RetrievedChunk(BaseModel):
 # --------------------------------------------------------------------------- #
 # Scoring side: structured LLM assessment + the final report row
 # --------------------------------------------------------------------------- #
-class ChangeAssessment(BaseModel):
-    """Structured-output schema for the change-magnitude step.
-
-    We never let the model return a bare number: requiring a `change_type` and a
-    `rationale` forces it to ground the magnitude in the actual bill text, and
-    gives the accountant something auditable to read.
-    """
-    change_type: Literal[
-        "new_benefit", "repeal", "rate_change", "threshold_change",
-        "eligibility_change", "technical_conforming", "no_change",
-    ] = Field(description="The single best category for what this provision does to prior law")
-    change_magnitude: float = Field(ge=0.0, le=1.0, description="0=trivial/technical, 1=major substantive change")
-    rationale: str = Field(description="One sentence justifying the magnitude, citing what the text changes")
-
-
 class ImpactItem(BaseModel):
-    """One row of the final ranked report. `impact_score` is the sort key."""
+    """One row of the final ranked report.
+
+    `impact_score` is a presentation-ordering signal produced by the local LLM,
+    not a scientific or tax-advice measurement.
+    """
+    provision_id: str
     citation: str
     triggered_by: list[str] = Field(description="Which client flags made this provision relevant")
-    change_summary: str
-    change_type: str
-    change_magnitude: float = Field(ge=0.0, le=1.0)
-    relevance: float = Field(ge=0.0, le=1.0)
-    impact_score: float = Field(ge=0.0, le=1.0, description="relevance * change_magnitude (weighted)")
+    change_summary: str = Field(description="Plain-language statement grounded in the retrieved bill text")
+    client_impact: str = Field(description="Why this matters for this client's organizer facts")
+    impact_score: float = Field(ge=0.0, le=1.0, description="0..1 presentation ranking signal; higher appears first")
     bill_text: str = Field(description="Supporting text the accountant can verify against")

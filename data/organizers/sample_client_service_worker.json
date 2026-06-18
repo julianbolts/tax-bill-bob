@@ -1,0 +1,45 @@
+{
+  "_comment": "Sample tax-organizer responses for a single, head-of-household service-industry worker. Same structure as data/organizers/sample_client.json, with topical fields added for tip and overtime income. This profile is engineered to sit well below the OBBBA income phaseouts ($150k single / $300k joint) so it cleanly qualifies for the new deductions for qualified tips and qualified overtime, and for the increased $2,200 child tax credit. Designed to be the canonical 'no tax on tips and overtime' demo case.",
+  "tax_year": 2025,
+  "client_name": "Service-Industry Single Parent",
+  "responses": {
+    "filing_status": "Head of household",
+    "spouse": false,
+    "personal": {
+      "taxpayer_age": 34
+    },
+    "dependents": [
+      { "relationship": "child", "age": 9, "note": "has a valid Social Security number" }
+    ],
+    "life_events": {
+      "had_a_new_child": false,
+      "bought_a_home": false,
+      "got_married": false,
+      "sold_a_home": false
+    },
+    "income": {
+      "w2_wages": { "had": true, "amount": 31000, "note": "base hourly wages as a full-time restaurant server" },
+      "tip_income": { "had": true, "amount": 22000, "note": "cash and charged tips reported to employer; occupation customarily and regularly receives tips" },
+      "overtime_pay": { "had": true, "amount": 3100, "note": "premium 'half' portion of time-and-a-half overtime required under the FLSA, reported on Form W-2" },
+      "self_employment": { "had": false },
+      "investment_income": { "had": false },
+      "rental_real_estate": { "had": false },
+      "retirement_distributions": { "had": false }
+    },
+    "deductions_and_credits": {
+      "uses_standard_deduction": true,
+      "home_mortgage_interest": { "had": false },
+      "state_and_local_taxes_paid": { "had": true, "amount": 1900, "note": "renter; state income tax withheld only" },
+      "charitable_contributions": { "had": true, "amount": 600 },
+      "medical_expenses": { "had": false },
+      "child_and_dependent_care": { "had": true, "amount": 4200, "note": "after-school care while working evening shifts" },
+      "education_expenses": { "had": false },
+      "retirement_contributions": { "had": false }
+    },
+    "energy_and_vehicles": {
+      "purchased_electric_vehicle": { "had": false },
+      "home_energy_improvements": { "had": false },
+      "purchased_new_vehicle_with_loan": { "had": false }
+    }
+  }
+}
